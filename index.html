@@ -1522,6 +1522,28 @@
     color: var(--g4);
   }
 
+  /* Auto-save indicator */
+  .autosave-indicator {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    color: var(--accent1);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .autosave-indicator.visible { opacity: 0.7; }
+  .autosave-indicator::before {
+    content: '';
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent1);
+    animation: breathe 1.5s ease-in-out infinite;
+  }
+
   @media (max-width: 600px) {
     .group-grid { grid-template-columns: repeat(4, 1fr); }
     header { padding: 2rem 1rem 1.5rem; }
@@ -1916,6 +1938,8 @@ function enterApp() {
   buildFinalCards();
   buildSynthesisCards();
   buildOutcomeSection();
+  // Wire auto-save after all cards are built
+  setTimeout(wireAutoSaves, 50);
   loadGroup();
 }
 
@@ -1958,7 +1982,8 @@ async function handleMoodboardUpload(e) {
             base64,
             uploader: currentUser,
             label: '',
-            category: 'Reference Photo'
+            category: 'Reference Photo',
+            loves: []
           });
           uploaded++;
           await saveGroup();
@@ -1986,6 +2011,9 @@ function renderMoodboard() {
   grid.innerHTML = '';
   items.forEach(item => {
     const isOwner = item.uploader === currentUser;
+    const lovesHtml = (item.loves || []).map(l =>
+      `<span class="like-chip"><span>${escHtml(l.text)}</span><span class="like-chip-author">${escHtml(l.author)}</span></span>`
+    ).join('');
     const div = document.createElement('div');
     div.className = 'moodboard-item';
     div.innerHTML = `
@@ -2007,6 +2035,16 @@ function renderMoodboard() {
           </select>
           <button class="moodboard-delete-btn" onclick="deleteMoodboardItem('${item.id}')" title="Remove">✕</button>
         ` : `<span style="font-family:var(--font-mono);font-size:0.58rem;color:var(--muted);flex-shrink:0;">${escHtml(item.category || '')}</span>`}
+      </div>
+      <div class="likes-container" style="padding:0 0.75rem 0.75rem;">
+        <div class="likes-label">🌱 What people love</div>
+        <div id="mbloves-${item.id}">${lovesHtml || '<span style="color:var(--muted);font-size:0.78rem;">No loves yet</span>'}</div>
+        ${!isOwner ? `
+        <div class="like-input-row">
+          <input class="like-input" id="mblove-input-${item.id}" type="text" placeholder="What inspires you about this?" maxlength="200"
+            onkeydown="if(event.key==='Enter')addMoodboardLove('${item.id}')" />
+          <button class="like-add-btn" onclick="addMoodboardLove('${item.id}')">+ Love</button>
+        </div>` : '<p style="color:var(--muted);font-size:0.76rem;margin-top:0.5rem;font-style:italic;">Others can add what they love</p>'}
       </div>
     `;
     grid.appendChild(div);
@@ -2032,6 +2070,19 @@ async function deleteMoodboardItem(id) {
   groupData.moodboard = (groupData.moodboard || []).filter(m => m.id !== id);
   await saveGroup();
   showToast('Image removed', 'success');
+}
+
+async function addMoodboardLove(itemId) {
+  const input = document.getElementById(`mblove-input-${itemId}`);
+  const text = input.value.trim();
+  if (!text) return;
+  const item = (groupData.moodboard || []).find(m => m.id === itemId);
+  if (!item) return;
+  if (!item.loves) item.loves = [];
+  item.loves.push({ author: currentUser, text });
+  input.value = '';
+  await saveGroup();
+  showToast('Love added! 🌱', 'success');
 }
 
 // ═══════════════════════════════════════════════════
@@ -2176,7 +2227,10 @@ function buildCombineCards() {
         <div class="my-response-box">
           <div class="my-resp-label" style="color:var(${item.color})">✏ Your Response — <span style="opacity:0.7">${escHtml(currentUser)}</span></div>
           <textarea class="my-resp-input" id="cmytxt-${item.id}" placeholder="Write your response here..."></textarea>
-          <button class="save-response-btn" style="border-color:var(${item.color});color:var(${item.color});" onclick="saveCombineResponse('${item.id}')">Save My Response</button>
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <button class="save-response-btn" style="border-color:var(${item.color});color:var(${item.color});" onclick="saveCombineResponse('${item.id}')">Save My Response</button>
+            <span class="autosave-indicator"> draft saved</span>
+          </div>
         </div>
       </div>
       <div class="all-responses-area" id="callresp-${item.id}">
@@ -2223,6 +2277,7 @@ async function saveCombineResponse(qid) {
   if (!groupData.combineResponses) groupData.combineResponses = {};
   if (!groupData.combineResponses[qid]) groupData.combineResponses[qid] = {};
   groupData.combineResponses[qid][currentUser] = text;
+  clearFieldDraft(`combine_${qid}`);
   await saveGroup();
   showToast('Response saved! 🌿', 'success');
 }
@@ -2251,7 +2306,10 @@ function buildFinalCards() {
         <div class="my-response-box">
           <div class="my-resp-label" style="color:var(${item.color})">✏ Your Response — <span style="opacity:0.7">${escHtml(currentUser)}</span></div>
           <textarea class="my-resp-input" id="mytxt-${item.id}" placeholder="Write your response here..."></textarea>
-          <button class="save-response-btn" style="border-color:var(${item.color});color:var(${item.color});" onclick="saveMyResponse('${item.id}')">Save My Response</button>
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <button class="save-response-btn" style="border-color:var(${item.color});color:var(${item.color});" onclick="saveMyResponse('${item.id}')">Save My Response</button>
+            <span class="autosave-indicator"> draft saved</span>
+          </div>
         </div>
       </div>
       <div class="all-responses-area" id="allresp-${item.id}">
@@ -2298,6 +2356,7 @@ async function saveMyResponse(qid) {
   if (!groupData.finalResponses) groupData.finalResponses = {};
   if (!groupData.finalResponses[qid]) groupData.finalResponses[qid] = {};
   groupData.finalResponses[qid][currentUser] = text;
+  clearFieldDraft(`final_${qid}`);
   await saveGroup();
   showToast('Response saved! 🌿', 'success');
 }
@@ -2353,6 +2412,7 @@ function renderSynthesisCards() {
           <textarea class="synthesis-textarea" id="synthesis-txt" placeholder="Write your complete final idea here...">${escHtml(text)}</textarea>
           <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
             <button class="synthesis-save-btn" onclick="saveSynthesisResponse()">Save My Synthesis</button>
+            <span class="autosave-indicator"> draft saved</span>
             ${text ? `<button class="synthesis-remove-btn" onclick="deleteSynthesisResponse()">✕ Remove</button>` : ''}
           </div>
         </div>
@@ -2362,6 +2422,16 @@ function renderSynthesisCards() {
     `;
     list.appendChild(card);
   });
+  // Re-attach auto-save to freshly rendered synthesis textarea
+  setTimeout(() => {
+    attachAutoSave('synthesis-txt', 'synthesis', async () => {
+      const el = document.getElementById('synthesis-txt');
+      if (!el || !el.value.trim()) return;
+      if (!groupData.synthesisByUser) groupData.synthesisByUser = {};
+      groupData.synthesisByUser[currentUser] = el.value.trim();
+      await saveGroup();
+    });
+  }, 30);
 }
 
 async function saveSynthesisResponse() {
@@ -2371,6 +2441,7 @@ async function saveSynthesisResponse() {
   if (!text) { showToast('Please write your synthesis first!', 'error'); return; }
   if (!groupData.synthesisByUser) groupData.synthesisByUser = {};
   groupData.synthesisByUser[currentUser] = text;
+  clearFieldDraft('synthesis');
   await saveGroup();
   showToast('Synthesis saved! 🌿', 'success');
 }
@@ -2431,7 +2502,10 @@ function buildOutcomeSection() {
         <div class="outcome-input-row">
           <div class="outcome-editor-label">✎ Edit this field<span class="last-edit" id="oeditor-${f.id}"></span></div>
           <textarea class="outcome-textarea" id="otxt-${f.id}" placeholder="${f.placeholder}"></textarea>
-          <button class="outcome-save-btn" onclick="saveOutcomeField('${f.id}')">Save Group Decision</button>
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <button class="outcome-save-btn" onclick="saveOutcomeField('${f.id}')">Save Group Decision</button>
+            <span class="autosave-indicator"> draft saved</span>
+          </div>
         </div>
       </div>
     `).join('')}
@@ -2488,6 +2562,7 @@ async function saveOutcomeField(fieldId) {
   if (!text) { showToast('Please write something first!', 'error'); return; }
   if (!groupData.outcome) groupData.outcome = {};
   groupData.outcome[fieldId] = { text, editedBy: currentUser, editedAt: Date.now() };
+  clearFieldDraft(`outcome_${fieldId}`);
   await saveGroup();
   showToast('Group decision saved! 🌿', 'success');
 }
@@ -2590,8 +2665,26 @@ async function exportPDF() {
     function tx(text, x, size, color, bold, maxW) {
       doc.setFontSize(size); doc.setFont('helvetica', bold ? 'bold' : 'normal');
       doc.setTextColor(...color);
-      const lh = size * 0.4;
-      const lines = doc.splitTextToSize(String(text || '(none)'), maxW || cw);
+      const lh = size * 0.42;
+      // The safe wrap width is always: right_margin - x
+      // Right margin is pw - ml = 192mm. Never exceed this regardless of maxW passed.
+      const rightMargin = pw - ml;
+      const safeW = Math.min(maxW != null ? maxW : (rightMargin - x), rightMargin - x);
+      // Pre-process: break any word longer than safeW by inserting spaces every N chars
+      // jsPDF can't break words with no spaces, so we must do it manually
+      const str = String(text || '(none)');
+      // Estimate chars that fit per line: safeW / (size * 0.21) is a rough char width estimate
+      const charsPerLine = Math.max(10, Math.floor(safeW / (size * 0.215)));
+      const processed = str.replace(/\S+/g, word => {
+        if (word.length <= charsPerLine) return word;
+        // Break long word into chunks
+        const chunks = [];
+        for (let i = 0; i < word.length; i += charsPerLine) {
+          chunks.push(word.slice(i, i + charsPerLine));
+        }
+        return chunks.join(' ');
+      });
+      const lines = doc.splitTextToSize(processed, safeW);
       lines.forEach(line => { if (y + lh > maxY) newPage(); doc.text(line, x, y); y += lh; });
     }
 
@@ -2607,7 +2700,9 @@ async function exportPDF() {
       doc.setFontSize(9); doc.setFont('helvetica','bold');
       doc.setTextColor(...color); doc.text(num, ml, y+5);
       doc.setFontSize(16); doc.setFont('helvetica','bold');
-      doc.setTextColor(...color); doc.text(title, ml+14, y+5);
+      doc.setTextColor(...color);
+      const titleLines = doc.splitTextToSize(title, pw - ml - 14 - ml);
+      doc.text(titleLines[0], ml+14, y+5);
       y += 8; rule(color);
     }
 
@@ -2619,16 +2714,18 @@ async function exportPDF() {
       if (y + barH > maxY) newPage();
       doc.roundedRect(ml, y-5, cw, barH, 1.5, 1.5, 'F');
       doc.setFontSize(8.5); doc.setFont('helvetica','bold');
-      doc.text(title, ml+3, y); y += 3; gap(2);
-      tx(desc, ml+2, 7.5, C.muted, false, cw-2); gap(3);
+      // Clip title to fit inside bar
+      const titleLines = doc.splitTextToSize(title, cw - 6);
+      doc.text(titleLines[0], ml+3, y); y += 3; gap(2);
+      tx(desc, ml+2, 7.5, C.muted, false, cw-4); gap(3);
       const entries = Object.entries(responses);
-      if (!entries.length) { tx('No responses yet.', ml+4, 7.5, C.muted, false, cw-4); }
+      if (!entries.length) { tx('No responses yet.', ml+4, 7.5, C.muted, false, cw-8); }
       else {
         entries.forEach(([name, text]) => {
           if (y + 5 > maxY) newPage();
           doc.setFillColor(...color); doc.rect(ml, y-3, 1.5, 3, 'F');
-          tx(name.toUpperCase(), ml+5, 7, color, true, cw-6);
-          tx(text, ml+5, 8, C.text, false, cw-6); gap(3);
+          tx(name.toUpperCase(), ml+5, 7, color, true, cw-10);
+          tx(text, ml+5, 8, C.text, false, cw-10); gap(3);
         });
       }
       gap(5);
@@ -2735,7 +2832,7 @@ async function exportPDF() {
       synthEntries.forEach(([name, text]) => {
         if (y+8 > maxY) newPage();
         doc.setFillColor(...C.g[2]); doc.rect(ml, y-4, cw, 0.5, 'F');
-        gap(2); tx(name, ml, 12, C.g[2], true); tx('FINAL SYNTHESIS', ml, 7, C.muted);
+        gap(2); tx(name, ml, 12, C.g[2], true, cw); tx('FINAL SYNTHESIS', ml, 7, C.muted, false, cw);
         gap(2); tx(text, ml, 8.5, C.text, false); gap(6);
       });
     }
@@ -2803,6 +2900,112 @@ function showToast(msg, type='success') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
+
+// ═══════════════════════════════════════════════════
+// AUTO-SAVE WHILE TYPING (localStorage drafts)
+// ═══════════════════════════════════════════════════
+// Drafts are stored in localStorage keyed by group+user+fieldId.
+// On save/delete, the draft is cleared. On load, drafts restore into fields.
+// A debounced Firebase save also fires so teammates see updates live.
+
+const _draftTimers = {};
+
+function draftKey(fieldId) {
+  return `nature_draft_g${currentGroup}_${currentUser}_${fieldId}`;
+}
+
+function saveDraft(fieldId, value) {
+  try { localStorage.setItem(draftKey(fieldId), value); } catch(e) {}
+}
+
+function loadDraft(fieldId) {
+  try { return localStorage.getItem(draftKey(fieldId)) || null; } catch(e) { return null; }
+}
+
+function clearDraft(fieldId) {
+  try { localStorage.removeItem(draftKey(fieldId)); } catch(e) {}
+}
+
+// Debounced Firebase save (1.5s after last keystroke)
+function autoSaveToFirebase(fieldId, saveFn) {
+  clearTimeout(_draftTimers[fieldId]);
+  _draftTimers[fieldId] = setTimeout(async () => {
+    await saveFn();
+  }, 1500);
+}
+
+// Attach auto-save to a textarea by fieldId
+// saveFn is the async function that persists to Firebase
+function attachAutoSave(textareaId, fieldId, saveFn) {
+  const el = document.getElementById(textareaId);
+  if (!el) return;
+  // Restore draft if no saved value yet
+  const draft = loadDraft(fieldId);
+  if (draft && !el.value) el.value = draft;
+  // Find nearest indicator
+  const getIndicator = () => el.closest('.my-response-box, .synthesis-my-section, .outcome-input-row')
+    ?.querySelector('.autosave-indicator');
+  el.addEventListener('input', () => {
+    saveDraft(fieldId, el.value);
+    // Show indicator
+    const ind = getIndicator();
+    if (ind) ind.classList.add('visible');
+    autoSaveToFirebase(fieldId, async () => {
+      await saveFn();
+      // Hide indicator after save
+      const ind2 = getIndicator();
+      if (ind2) { ind2.textContent = ''; ind2.insertAdjacentText('beforeend', ' draft saved'); ind2.classList.add('visible'); }
+      setTimeout(() => { const ind3 = getIndicator(); if (ind3) ind3.classList.remove('visible'); }, 2000);
+    });
+  });
+}
+
+// Called after fields are built to wire up all auto-saves
+function wireAutoSaves() {
+  // Combine questions
+  COMBINE_QUESTIONS.forEach(item => {
+    attachAutoSave(`cmytxt-${item.id}`, `combine_${item.id}`, async () => {
+      const el = document.getElementById(`cmytxt-${item.id}`);
+      if (!el || !el.value.trim()) return;
+      if (!groupData.combineResponses) groupData.combineResponses = {};
+      if (!groupData.combineResponses[item.id]) groupData.combineResponses[item.id] = {};
+      groupData.combineResponses[item.id][currentUser] = el.value.trim();
+      await saveGroup();
+    });
+  });
+  // Final concept questions
+  FINAL_QUESTIONS.forEach(item => {
+    attachAutoSave(`mytxt-${item.id}`, `final_${item.id}`, async () => {
+      const el = document.getElementById(`mytxt-${item.id}`);
+      if (!el || !el.value.trim()) return;
+      if (!groupData.finalResponses) groupData.finalResponses = {};
+      if (!groupData.finalResponses[item.id]) groupData.finalResponses[item.id] = {};
+      groupData.finalResponses[item.id][currentUser] = el.value.trim();
+      await saveGroup();
+    });
+  });
+  // Synthesis
+  attachAutoSave('synthesis-txt', 'synthesis', async () => {
+    const el = document.getElementById('synthesis-txt');
+    if (!el || !el.value.trim()) return;
+    if (!groupData.synthesisByUser) groupData.synthesisByUser = {};
+    groupData.synthesisByUser[currentUser] = el.value.trim();
+    await saveGroup();
+  });
+  // Outcome fields
+  OUTCOME_FIELDS.forEach(f => {
+    attachAutoSave(`otxt-${f.id}`, `outcome_${f.id}`, async () => {
+      const el = document.getElementById(`otxt-${f.id}`);
+      if (!el || !el.value.trim()) return;
+      if (!groupData.outcome) groupData.outcome = {};
+      groupData.outcome[f.id] = { text: el.value.trim(), editedBy: currentUser, editedAt: Date.now() };
+      await saveGroup();
+    });
+  });
+}
+
+// Clear drafts when user explicitly saves or deletes a field
+function clearFieldDraft(fieldId) { clearDraft(fieldId); }
 
 // Drag-and-drop on sketch upload zone
 const zone = document.getElementById('upload-zone');
