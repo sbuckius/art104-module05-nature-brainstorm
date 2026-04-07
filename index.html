@@ -75,7 +75,6 @@
     overflow-x: hidden;
   }
 
-  /* Organic background */
   body::before {
     content: '';
     position: fixed;
@@ -89,7 +88,6 @@
     z-index: 0;
   }
 
-  /* Subtle grain texture */
   body::after {
     content: '';
     position: fixed;
@@ -510,7 +508,9 @@
     margin-top: 0.75rem;
   }
 
-  /* Moodboard masonry-like grid */
+  /* ── MOOD BOARD GRID ──
+     Uses a simple column layout. Images display at natural proportions (no cropping).
+  */
   .moodboard-grid {
     columns: 4 200px;
     column-gap: 1rem;
@@ -541,10 +541,12 @@
     box-shadow: 0 12px 40px rgba(0,0,0,0.4), 0 0 20px rgba(46,184,122,0.08);
   }
 
+  /* ── KEY FIX: natural proportions, no squishing or cropping ── */
   .moodboard-item img {
     width: 100%;
+    height: auto;        /* Let the image determine its own height */
     display: block;
-    object-fit: cover;
+    object-fit: contain; /* No cropping */
   }
 
   .moodboard-item-footer {
@@ -689,11 +691,12 @@
     background: linear-gradient(90deg, var(--g2), var(--g3), var(--accent1), var(--b3), var(--b4));
   }
 
+  /* ── KEY FIX: natural proportions for sketches too ── */
   .sketch-img {
     width: 100%;
-    max-height: 460px;
-    object-fit: contain;
+    height: auto;        /* Natural height — no squishing */
     display: block;
+    object-fit: contain;
     background: var(--surface2);
   }
 
@@ -760,7 +763,7 @@
 
   .save-btn:hover { background: rgba(62,207,142,0.18); }
 
-  /* Likes */
+  /* Likes / Loves */
   .likes-container {
     margin-top: 1rem;
     border-top: 1px solid var(--border);
@@ -796,6 +799,27 @@
     opacity: 0.7;
   }
 
+  /* Love chips for mood board use green tones */
+  .love-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(62,207,142,0.08);
+    border: 1px solid rgba(62,207,142,0.2);
+    border-radius: 50px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.78rem;
+    margin: 0.2rem;
+    line-height: 1.3;
+  }
+
+  .love-chip-author {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    color: var(--accent1);
+    opacity: 0.7;
+  }
+
   .like-input-row {
     display: flex;
     gap: 0.5rem;
@@ -817,6 +841,21 @@
 
   .like-input:focus { border-color: var(--b3); }
 
+  .love-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .love-input:focus { border-color: var(--accent1); }
+
   .like-add-btn {
     padding: 0.6rem 1rem;
     border-radius: 8px;
@@ -832,6 +871,36 @@
   }
 
   .like-add-btn:hover { background: rgba(33,150,212,0.2); }
+
+  .love-add-btn {
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent1);
+    background: rgba(62,207,142,0.1);
+    color: var(--accent1);
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    transition: all 0.2s;
+  }
+
+  .love-add-btn:hover { background: rgba(62,207,142,0.2); }
+
+  /* ── MOOD BOARD LOVES SECTION (below each card's footer) ── */
+  .moodboard-loves-section {
+    padding: 0 0.75rem 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .moodboard-loves-label {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent1);
+    margin: 0.65rem 0 0.5rem;
+  }
 
   /* Summary */
   .summary-grid { display: grid; gap: 1.5rem; }
@@ -1692,6 +1761,20 @@
     </div>
   </section>
 
+  <!-- SECTION 00b: What We Love — Mood Board -->
+  <section id="section-moodboard-loves">
+    <div class="section-header" style="border-color:var(--g4);">
+      <span class="section-num" style="color:var(--g4);">00b</span>
+      <span class="section-title" style="color:var(--g4);">WHAT WE LOVE — MOOD BOARD</span>
+    </div>
+    <p style="color:var(--muted);font-size:0.875rem;line-height:1.75;margin-bottom:1.5rem;">
+      All the things your group loves about the mood board images, gathered here. What inspires you, what catches your eye, what sparks ideas — use these reactions to guide your sketches.
+    </p>
+    <div id="moodboard-loves-summary" class="summary-grid">
+      <div class="empty-state"><div class="e-icon">🌿</div><p>Loves from the mood board will appear here automatically once group members add them.</p></div>
+    </div>
+  </section>
+
   <!-- SECTION 01: Sketches -->
   <section id="section-sketches">
     <div class="section-header">
@@ -1938,7 +2021,6 @@ function enterApp() {
   buildFinalCards();
   buildSynthesisCards();
   buildOutcomeSection();
-  // Wire auto-save after all cards are built
   setTimeout(wireAutoSaves, 50);
   loadGroup();
 }
@@ -2011,9 +2093,12 @@ function renderMoodboard() {
   grid.innerHTML = '';
   items.forEach(item => {
     const isOwner = item.uploader === currentUser;
+
+    // Loves chips HTML
     const lovesHtml = (item.loves || []).map(l =>
-      `<span class="like-chip"><span>${escHtml(l.text)}</span><span class="like-chip-author">${escHtml(l.author)}</span></span>`
+      `<span class="love-chip"><span>${escHtml(l.text)}</span><span class="love-chip-author">${escHtml(l.author)}</span></span>`
     ).join('');
+
     const div = document.createElement('div');
     div.className = 'moodboard-item';
     div.innerHTML = `
@@ -2036,15 +2121,26 @@ function renderMoodboard() {
           <button class="moodboard-delete-btn" onclick="deleteMoodboardItem('${item.id}')" title="Remove">✕</button>
         ` : `<span style="font-family:var(--font-mono);font-size:0.58rem;color:var(--muted);flex-shrink:0;">${escHtml(item.category || '')}</span>`}
       </div>
-      <div class="likes-container" style="padding:0 0.75rem 0.75rem;">
-        <div class="likes-label">🌱 What people love</div>
-        <div id="mbloves-${item.id}">${lovesHtml || '<span style="color:var(--muted);font-size:0.78rem;">No loves yet</span>'}</div>
+
+      <!-- ── WHAT I LOVE section (mirrors sketch likes) ── -->
+      <div class="moodboard-loves-section">
+        <div class="moodboard-loves-label">🌱 What people love about this</div>
+        <div id="mbloves-${item.id}">
+          ${lovesHtml || '<span style="color:var(--muted);font-size:0.78rem;font-style:italic;">No loves added yet</span>'}
+        </div>
         ${!isOwner ? `
-        <div class="like-input-row">
-          <input class="like-input" id="mblove-input-${item.id}" type="text" placeholder="What inspires you about this?" maxlength="200"
-            onkeydown="if(event.key==='Enter')addMoodboardLove('${item.id}')" />
-          <button class="like-add-btn" onclick="addMoodboardLove('${item.id}')">+ Love</button>
-        </div>` : '<p style="color:var(--muted);font-size:0.76rem;margin-top:0.5rem;font-style:italic;">Others can add what they love</p>'}
+          <div class="like-input-row" style="margin-top:0.65rem;">
+            <input
+              class="love-input"
+              id="mblove-input-${item.id}"
+              type="text"
+              placeholder="What inspires you about this image?"
+              maxlength="200"
+              onkeydown="if(event.key==='Enter')addMoodboardLove('${item.id}')"
+            />
+            <button class="love-add-btn" onclick="addMoodboardLove('${item.id}')">+ Love</button>
+          </div>
+        ` : `<p style="color:var(--muted);font-size:0.76rem;margin-top:0.5rem;font-style:italic;">Other members can add what they love</p>`}
       </div>
     `;
     grid.appendChild(div);
@@ -2082,6 +2178,7 @@ async function addMoodboardLove(itemId) {
   item.loves.push({ author: currentUser, text });
   input.value = '';
   await saveGroup();
+  renderMoodboardLovesSummary();
   showToast('Love added! 🌱', 'success');
 }
 
@@ -2128,12 +2225,44 @@ function handleFileUpload(e) {
 // ═══════════════════════════════════════════════════
 function renderAll() {
   renderMoodboard();
+  renderMoodboardLovesSummary();
   renderSketches();
   renderSummary();
   renderCombineResponses();
   renderFinalResponses();
   renderSynthesisCards();
   renderOutcomeSection();
+}
+
+function renderMoodboardLovesSummary() {
+  const items = groupData.moodboard || [];
+  const grid = document.getElementById('moodboard-loves-summary');
+  if (!grid) return;
+  const withLoves = items.filter(item => item.loves && item.loves.length > 0);
+  if (withLoves.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="e-icon">🌿</div><p>Loves from the mood board will appear here automatically once group members add them.</p></div>`;
+    return;
+  }
+  grid.innerHTML = withLoves.map(item => {
+    const idx = items.indexOf(item);
+    return `
+      <div class="summary-item">
+        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:0.75rem;">
+          <img src="data:image/jpeg;base64,${item.base64}" alt="${escHtml(item.label||'Mood board image')}"
+            style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);" />
+          <div>
+            <div class="summary-sketch-title" style="font-size:1rem;">${escHtml(item.label || 'Image ' + (idx+1))}</div>
+            <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.12em;">
+              ${escHtml(item.category || '')} · uploaded by ${escHtml(item.uploader)}
+            </div>
+          </div>
+        </div>
+        <ul class="summary-likes-list">
+          ${item.loves.map(l => `<li>${escHtml(l.text)}<span>— ${escHtml(l.author)}</span></li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderSketches() {
@@ -2422,7 +2551,6 @@ function renderSynthesisCards() {
     `;
     list.appendChild(card);
   });
-  // Re-attach auto-save to freshly rendered synthesis textarea
   setTimeout(() => {
     attachAutoSave('synthesis-txt', 'synthesis', async () => {
       const el = document.getElementById('synthesis-txt');
@@ -2666,18 +2794,12 @@ async function exportPDF() {
       doc.setFontSize(size); doc.setFont('helvetica', bold ? 'bold' : 'normal');
       doc.setTextColor(...color);
       const lh = size * 0.42;
-      // The safe wrap width is always: right_margin - x
-      // Right margin is pw - ml = 192mm. Never exceed this regardless of maxW passed.
       const rightMargin = pw - ml;
       const safeW = Math.min(maxW != null ? maxW : (rightMargin - x), rightMargin - x);
-      // Pre-process: break any word longer than safeW by inserting spaces every N chars
-      // jsPDF can't break words with no spaces, so we must do it manually
       const str = String(text || '(none)');
-      // Estimate chars that fit per line: safeW / (size * 0.21) is a rough char width estimate
       const charsPerLine = Math.max(10, Math.floor(safeW / (size * 0.215)));
       const processed = str.replace(/\S+/g, word => {
         if (word.length <= charsPerLine) return word;
-        // Break long word into chunks
         const chunks = [];
         for (let i = 0; i < word.length; i += charsPerLine) {
           chunks.push(word.slice(i, i + charsPerLine));
@@ -2714,7 +2836,6 @@ async function exportPDF() {
       if (y + barH > maxY) newPage();
       doc.roundedRect(ml, y-5, cw, barH, 1.5, 1.5, 'F');
       doc.setFontSize(8.5); doc.setFont('helvetica','bold');
-      // Clip title to fit inside bar
       const titleLines = doc.splitTextToSize(title, cw - 6);
       doc.text(titleLines[0], ml+3, y); y += 3; gap(2);
       tx(desc, ml+2, 7.5, C.muted, false, cw-4); gap(3);
@@ -2742,7 +2863,7 @@ async function exportPDF() {
     doc.text(`Group ${currentGroup}`, pw/2, 122, {align:'center'});
     doc.text(`Exported: ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}`, pw/2, 131, {align:'center'});
 
-    // Section 00: Mood Board (images only, no giant blob)
+    // Section 00: Mood Board
     newPage(); sectionHead('00','MOOD BOARD', C.g[2]);
     const mb_items = groupData.moodboard || [];
     if (!mb_items.length) { tx('No mood board images uploaded yet.', ml, 9, C.muted); }
@@ -2761,11 +2882,51 @@ async function exportPDF() {
           const x = ml + col * (imgW + 3);
           doc.addImage(imgData, 'JPEG', x, rowY, imgW, ih);
           if (item.label) { doc.setFontSize(6); doc.setFont('helvetica','normal'); doc.setTextColor(...C.muted); doc.text(item.label, x, rowY + ih + 3); }
+          // Loves in PDF
+          if (item.loves && item.loves.length) {
+            let ly = rowY + ih + 6;
+            doc.setFontSize(5.5); doc.setFont('helvetica','bold'); doc.setTextColor(...C.g[2]);
+            doc.text('LOVES:', x, ly); ly += 4;
+            item.loves.forEach(lv => {
+              doc.setFontSize(5.5); doc.setFont('helvetica','normal'); doc.setTextColor(...C.muted);
+              doc.text(`• ${lv.text} — ${lv.author}`, x, ly, {maxWidth: imgW}); ly += 4;
+            });
+          }
           col++;
           if (col >= 3) { col = 0; rowY += ih + 8; y = rowY; }
         } catch(e) {}
       }
       if (col > 0) { y = rowY + (cw/3) * 0.7 + 8; }
+    }
+
+    // Section 00b: What We Love — Mood Board
+    newPage(); sectionHead('00b','WHAT WE LOVE — MOOD BOARD', C.g[4]);
+    const mbWithLoves = (groupData.moodboard || []).filter(item => item.loves && item.loves.length > 0);
+    if (!mbWithLoves.length) {
+      tx('No loves recorded for mood board images yet.', ml, 9, C.muted);
+    } else {
+      mbWithLoves.forEach((item, i) => {
+        const idx = (groupData.moodboard || []).indexOf(item);
+        if (y + 8 > maxY) newPage();
+        // Green accent bar
+        doc.setFillColor(...C.g[3]); doc.rect(ml, y - 5, 2, 5, 'F');
+        // Image thumbnail
+        try {
+          const imgData = `data:image/jpeg;base64,${item.base64}`;
+          doc.addImage(imgData, 'JPEG', ml + 5, y - 4, 14, 14);
+        } catch(e) {}
+        // Title and meta
+        const titleX = ml + 22;
+        tx(item.label || `Image ${idx + 1}`, titleX, 10, C.text, true, cw - 22);
+        tx(`${item.category || ''} · uploaded by ${item.uploader}`, titleX, 7, C.muted, false, cw - 22);
+        y += 6;
+        // Loves list
+        item.loves.forEach(l => {
+          tx(`• ${l.text}  — ${l.author}`, ml + 5, 8.5, C.text, false, cw - 5);
+        });
+        gap(6);
+        if (y + 1 < maxY) { doc.setDrawColor(20,40,30); doc.setLineWidth(0.3); doc.line(ml, y, pw - ml, y); gap(4); }
+      });
     }
 
     // Section 01: Sketches
@@ -2902,12 +3063,8 @@ function showToast(msg, type='success') {
 }
 
 // ═══════════════════════════════════════════════════
-// AUTO-SAVE WHILE TYPING (localStorage drafts)
+// AUTO-SAVE
 // ═══════════════════════════════════════════════════
-// Drafts are stored in localStorage keyed by group+user+fieldId.
-// On save/delete, the draft is cleared. On load, drafts restore into fields.
-// A debounced Firebase save also fires so teammates see updates live.
-
 const _draftTimers = {};
 
 function draftKey(fieldId) {
@@ -2926,7 +3083,6 @@ function clearDraft(fieldId) {
   try { localStorage.removeItem(draftKey(fieldId)); } catch(e) {}
 }
 
-// Debounced Firebase save (1.5s after last keystroke)
 function autoSaveToFirebase(fieldId, saveFn) {
   clearTimeout(_draftTimers[fieldId]);
   _draftTimers[fieldId] = setTimeout(async () => {
@@ -2934,25 +3090,19 @@ function autoSaveToFirebase(fieldId, saveFn) {
   }, 1500);
 }
 
-// Attach auto-save to a textarea by fieldId
-// saveFn is the async function that persists to Firebase
 function attachAutoSave(textareaId, fieldId, saveFn) {
   const el = document.getElementById(textareaId);
   if (!el) return;
-  // Restore draft if no saved value yet
   const draft = loadDraft(fieldId);
   if (draft && !el.value) el.value = draft;
-  // Find nearest indicator
   const getIndicator = () => el.closest('.my-response-box, .synthesis-my-section, .outcome-input-row')
     ?.querySelector('.autosave-indicator');
   el.addEventListener('input', () => {
     saveDraft(fieldId, el.value);
-    // Show indicator
     const ind = getIndicator();
     if (ind) ind.classList.add('visible');
     autoSaveToFirebase(fieldId, async () => {
       await saveFn();
-      // Hide indicator after save
       const ind2 = getIndicator();
       if (ind2) { ind2.textContent = ''; ind2.insertAdjacentText('beforeend', ' draft saved'); ind2.classList.add('visible'); }
       setTimeout(() => { const ind3 = getIndicator(); if (ind3) ind3.classList.remove('visible'); }, 2000);
@@ -2960,9 +3110,7 @@ function attachAutoSave(textareaId, fieldId, saveFn) {
   });
 }
 
-// Called after fields are built to wire up all auto-saves
 function wireAutoSaves() {
-  // Combine questions
   COMBINE_QUESTIONS.forEach(item => {
     attachAutoSave(`cmytxt-${item.id}`, `combine_${item.id}`, async () => {
       const el = document.getElementById(`cmytxt-${item.id}`);
@@ -2973,7 +3121,6 @@ function wireAutoSaves() {
       await saveGroup();
     });
   });
-  // Final concept questions
   FINAL_QUESTIONS.forEach(item => {
     attachAutoSave(`mytxt-${item.id}`, `final_${item.id}`, async () => {
       const el = document.getElementById(`mytxt-${item.id}`);
@@ -2984,7 +3131,6 @@ function wireAutoSaves() {
       await saveGroup();
     });
   });
-  // Synthesis
   attachAutoSave('synthesis-txt', 'synthesis', async () => {
     const el = document.getElementById('synthesis-txt');
     if (!el || !el.value.trim()) return;
@@ -2992,7 +3138,6 @@ function wireAutoSaves() {
     groupData.synthesisByUser[currentUser] = el.value.trim();
     await saveGroup();
   });
-  // Outcome fields
   OUTCOME_FIELDS.forEach(f => {
     attachAutoSave(`otxt-${f.id}`, `outcome_${f.id}`, async () => {
       const el = document.getElementById(`otxt-${f.id}`);
@@ -3004,10 +3149,9 @@ function wireAutoSaves() {
   });
 }
 
-// Clear drafts when user explicitly saves or deletes a field
 function clearFieldDraft(fieldId) { clearDraft(fieldId); }
 
-// Drag-and-drop on sketch upload zone
+// Drag-and-drop — sketches
 const zone = document.getElementById('upload-zone');
 if (zone) {
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
@@ -3023,7 +3167,7 @@ if (zone) {
   });
 }
 
-// Drag-and-drop on mood board upload zone
+// Drag-and-drop — mood board
 const mbZone = document.getElementById('moodboard-upload-zone');
 if (mbZone) {
   mbZone.addEventListener('dragover', e => { e.preventDefault(); mbZone.classList.add('drag-over'); });
